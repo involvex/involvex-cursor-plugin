@@ -21,6 +21,7 @@ import {
   resolveOpenCodeServer,
   which,
 } from "./lib/babysit.mjs";
+import { boostPath, resolveBin } from "./lib/path-boost.mjs";
 
 async function readStdin() {
   const chunks = [];
@@ -67,7 +68,9 @@ function spawnBabysit({ prUrl, cwd, server }) {
     prompt,
   ];
 
-  const child = spawn("opencode", args, {
+  boostPath();
+  const opencode = resolveBin("opencode");
+  const child = spawn(opencode, args, {
     cwd: cwd || undefined,
     detached: true,
     stdio: ["ignore", logFd, logFd],
@@ -83,6 +86,7 @@ function spawnBabysit({ prUrl, cwd, server }) {
 }
 
 async function main() {
+  boostPath();
   loadNotifyEnv();
   if (!babysitEnabled()) {
     process.exit(0);

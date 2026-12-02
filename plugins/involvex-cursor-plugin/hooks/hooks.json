@@ -9,7 +9,7 @@
     "beforeShellExecution": [
       {
         "command": "node \"${CURSOR_PLUGIN_ROOT}/scripts/gate-shell.mjs\"",
-        "matcher": "rm\\b|del\\b|Remove-Item|curl\\b|wget\\b|Invoke-WebRequest|force-with-lease|force\\b|--force|git\\s+reset\\s+--hard|git\\s+clean\\s+-f"
+        "matcher": "git\\s+push|git\\s+reset\\s+--hard|git\\s+clean\\s+-f|rm\\s+-|Remove-Item"
       }
     ],
     "beforeReadFile": [

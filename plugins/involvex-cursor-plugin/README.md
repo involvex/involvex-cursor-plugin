@@ -27,6 +27,21 @@ ln -sfn /path/to/involvex-cursor-plugin/plugins/involvex-cursor-plugin \
 
 Then run **Developer: Reload Window** and confirm components under **Customize**.
 
+### Hooks must also be installed as user hooks
+
+Cursor’s Customize panel can list plugin hooks while the Hooks Service only **executes** hooks from:
+
+- `~/.cursor/hooks.json` (user), and/or
+- `<repo>/.cursor/hooks.json` (project)
+
+If those are empty, notify / babysit never run (log shows `Loaded 0 user hook(s)`). Install once:
+
+```powershell
+node "$env:USERPROFILE\.cursor\plugins\local\involvex-cursor-plugin\scripts\install-user-hooks.mjs"
+```
+
+Reload the window. Hooks output should show a non-zero user hook count. Debug notify: `~/.config/involvex/notify-hook.log`.
+
 ## Portable `AGENTS.md` (Cursor ↔ OpenCode)
 
 Keep a root `AGENTS.md` so you can leave Cursor Premium and continue in OpenCode or a CLI without re-explaining the repo.
@@ -167,7 +182,7 @@ Requires `opencode` on `PATH` and the background service (`opencode service stat
 | Event | Behavior |
 | --- | --- |
 | `afterFileEdit` | Format with workspace Prettier when available |
-| `beforeShellExecution` | Ask before destructive/network commands |
+| `beforeShellExecution` | Allow by default; set `INVOLVEX_GATE_SHELL=ask` to confirm force-push / hard reset / `rm -rf` |
 | `beforeReadFile` | Block secret-looking file reads |
 | `afterShellExecution` | Mark PR URL after `gh pr create` for babysit |
 | `stop` | Ship follow-up; notify-to-self; spawn OpenCode PR babysit |
@@ -185,7 +200,7 @@ Add real servers later with `${VAR}` placeholders and a matching `variables` sch
 
 ## Version
 
-`0.6.0`
+`0.6.1`
 
 ## License
 

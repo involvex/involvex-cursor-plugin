@@ -1,7 +1,7 @@
 {
   "name": "involvex-cursor-plugin",
   "displayName": "Involvex Cursor Plugin",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Personal engineering kit: ROADMAP shipping, OpenCode PR babysit, explore→build factory, portable AGENTS.md, notify-to-self, rules, skills, and safety hooks.",
   "author": {
     "name": "Involvex",

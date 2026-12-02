@@ -9,10 +9,11 @@
  *   TELEGRAM_BOT_TOKEN=...
  *   TELEGRAM_CHAT_ID=...
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, appendFileSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
+import { boostPath, resolveBin } from "./lib/path-boost.mjs";
 
 const MAX_BODY = 1200;
 const ASK_OR_BLOCK =
@@ -167,32 +168,37 @@ function classify(lastAssistant, status) {
   return "finished";
 }
 
-function which(cmd) {
-  const probe = process.platform === "win32" ? "where" : "which";
-  const result = spawnSync(probe, [cmd], {
-    encoding: "utf8",
-    windowsHide: true,
-  });
-  return result.status === 0;
+function debugLog(line) {
+  try {
+    const dir = join(homedir(), ".config", "involvex");
+    mkdirSync(dir, { recursive: true });
+    appendFileSync(
+      join(dir, "notify-hook.log"),
+      `${new Date().toISOString()} ${line}\n`,
+      "utf8",
+    );
+  } catch {
+    // ignore
+  }
 }
 
 function sendGws(space, text) {
-  if (!which("gws")) {
-    return { ok: false, error: "gws not on PATH" };
-  }
+  boostPath();
+  const gws = resolveBin("gws");
   const result = spawnSync(
-    "gws",
+    gws,
     ["chat", "+send", "--space", space, "--text", text],
     {
       encoding: "utf8",
       windowsHide: true,
       timeout: 45_000,
+      env: process.env,
     },
   );
   if (result.status === 0) {
     return { ok: true };
   }
-  const err = (result.stderr || result.stdout || "gws failed").trim();
+  const err = (result.stderr || result.stdout || `gws failed (${gws})`).trim();
   return { ok: false, error: err.slice(0, 240) };
 }
 
@@ -249,6 +255,7 @@ function resolveChannel() {
 }
 
 async function main() {
+  boostPath();
   loadEnvFile();
 
   let input = {};
@@ -258,17 +265,24 @@ async function main() {
       input = JSON.parse(raw);
     }
   } catch {
+    debugLog("stdin_parse_failed");
     process.exit(0);
   }
 
+  debugLog(
+    `stop status=${input.status || "?"} channel_env=${process.env.INVOLVEX_NOTIFY || "auto"} space=${process.env.INVOLVEX_GWS_CHAT_SPACE || "-"}`,
+  );
+
   const target = resolveChannel();
   if (target.channel === "off") {
+    debugLog("channel=off (set INVOLVEX_GWS_CHAT_SPACE or Telegram in notify.env)");
     process.exit(0);
   }
 
   const lastAssistant = lastAssistantText(input.transcript_path);
   const kind = classify(lastAssistant, input.status);
   if (!kind) {
+    debugLog(`skip classify status=${input.status || "?"}`);
     process.exit(0);
   }
 
@@ -277,9 +291,11 @@ async function main() {
   const text = `[Cursor] ${kind} · ${label}\n\n${body}`;
 
   if (target.channel === "gws") {
-    sendGws(target.space, text);
+    const result = sendGws(target.space, text);
+    debugLog(`gws kind=${kind} ok=${result.ok} ${result.error || ""}`.trim());
   } else if (target.channel === "telegram") {
-    await sendTelegram(target.token, target.chatId, text);
+    const result = await sendTelegram(target.token, target.chatId, text);
+    debugLog(`telegram kind=${kind} ok=${result.ok} ${result.error || ""}`.trim());
   }
 
   process.exit(0);

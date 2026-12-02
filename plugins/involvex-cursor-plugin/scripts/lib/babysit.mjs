@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
+import { boostPath, resolveBin } from "./path-boost.mjs";
 
 export const PR_URL_RE =
   /https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)/i;
@@ -161,25 +162,31 @@ export function alreadySpawned(prUrl) {
 }
 
 export function which(cmd) {
+  boostPath();
   const probe = process.platform === "win32" ? "where" : "which";
   const result = spawnSync(probe, [cmd], {
     encoding: "utf8",
     windowsHide: true,
+    env: process.env,
   });
-  return result.status === 0;
+  if (result.status === 0) {
+    return true;
+  }
+  const resolved = resolveBin(cmd);
+  return resolved !== cmd && existsSync(resolved);
 }
 
 export function resolveOpenCodeServer() {
+  boostPath();
   if (process.env.INVOLVEX_OPENCODE_SERVER) {
     return process.env.INVOLVEX_OPENCODE_SERVER.replace(/\/$/, "");
   }
-  if (!which("opencode")) {
-    return null;
-  }
-  const result = spawnSync("opencode", ["service", "status"], {
+  const opencode = resolveBin("opencode");
+  const result = spawnSync(opencode, ["service", "status"], {
     encoding: "utf8",
     windowsHide: true,
     timeout: 10_000,
+    env: process.env,
   });
   if (result.status !== 0) {
     return "http://127.0.0.1:4000";

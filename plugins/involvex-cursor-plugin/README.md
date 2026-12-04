@@ -131,6 +131,10 @@ OpenCode uses `gh` to watch checks, read failing logs, fix, and `git push` (neve
 
 Requires `opencode` on `PATH` and the background service (`opencode service status`). Opt out with `INVOLVEX_PR_BABYSIT=off` in `notify.env`. Logs: `~/.config/involvex/babysit/logs/`.
 
+## Cloud Use (`/cloud-use`)
+
+Commits and pushes the current branch, then starts a separate cloud agent with `grok cloud send` (grok CLI 2.0+). That agent builds and clicks through the changed UI with computer use, fixes failures, and opens a PR. The local session does not run computer use and does not wait for the cloud run. Extra text after the command is forwarded as `$ARGUMENTS`. If `grok --version` is older than 2.0, run `grok update`.
+
 ## Components
 
 ### Rules
@@ -173,6 +177,7 @@ Requires `opencode` on `PATH` and the background service (`opencode service stat
 | --- | --- |
 | `/factory` | Explore → build → sync `AGENTS.md` (optional ship) |
 | `/ship` | Ship the next `ROADMAP.md` Now item |
+| `/cloud-use` | Commit, push, then start a cloud agent for computer-use testing |
 | `/conventional-commit` | Conventional commit |
 | `/next-feature-batch` | Propose next release batch |
 | `/deploy-staging` | Deploy only after confirmation |
@@ -200,7 +205,7 @@ Add real servers later with `${VAR}` placeholders and a matching `variables` sch
 
 ## Version
 
-`0.6.1`
+`0.6.2`
 
 ## License
 

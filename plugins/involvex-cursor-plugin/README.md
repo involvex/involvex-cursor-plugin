@@ -133,7 +133,7 @@ Requires `opencode` on `PATH` and the background service (`opencode service stat
 
 ## Cloud Use (`/cloud-use`)
 
-Commits and pushes the current branch, then starts a separate cloud agent with `grok cloud send` (grok CLI 2.0+). That agent builds and clicks through the changed UI with computer use, fixes failures, and opens a PR. The local session does not run computer use and does not wait for the cloud run. Extra text after the command is forwarded as `$ARGUMENTS`. If `grok --version` is older than 2.0, run `grok update`.
+Commits and pushes the current branch, then starts a separate cloud agent with `grok cloud send` (grok CLI 2.0+). That agent builds and clicks through the changed UI with computer use, fixes failures, and opens a PR. The local session does not run computer use and does not wait for the cloud run. Extra text after the command is forwarded as a literal `$ARGUMENTS` value. `grok --version` is checked before the commit; if grok is missing or older than 2.0, run `grok update` and nothing is pushed. A failed push, a secret in the commits about to be published, or a cloud run already active on the same branch stops the command.
 
 ## Components
 

@@ -2,11 +2,13 @@
  * Shared helpers for PR babysit markers and OpenCode launch.
  */
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
   renameSync,
+  rmSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -199,8 +201,100 @@ export function resolveOpenCodeServer() {
   return match[0].replace("0.0.0.0", "127.0.0.1").replace(/\/$/, "");
 }
 
+/**
+ * Inject OpenCode service Basic-auth password into env (never log the value).
+ * Error logs asked for OPENCODE_PASSWORD; skill also documents OPENCODE_SERVER_PASSWORD.
+ */
+export function injectOpenCodeServiceAuth() {
+  if (process.env.OPENCODE_PASSWORD || process.env.OPENCODE_SERVER_PASSWORD) {
+    const existing =
+      process.env.OPENCODE_PASSWORD || process.env.OPENCODE_SERVER_PASSWORD;
+    process.env.OPENCODE_PASSWORD = existing;
+    process.env.OPENCODE_SERVER_PASSWORD = existing;
+    return true;
+  }
+  boostPath();
+  const opencode = resolveBin("opencode");
+  const result = spawnSync(opencode, ["service", "get", "password"], {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 10_000,
+    env: process.env,
+  });
+  const pw = String(result.stdout || "")
+    .trim()
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find((l) => l && l !== "null");
+  if (!pw) {
+    return false;
+  }
+  process.env.OPENCODE_PASSWORD = pw;
+  process.env.OPENCODE_SERVER_PASSWORD = pw;
+  return true;
+}
+
 export function babysitModel() {
   return process.env.INVOLVEX_OPENCODE_MODEL || "kilo/kilo-auto/free";
+}
+
+export function parseModel(model) {
+  const raw = String(model || "kilo/kilo-auto/free");
+  const slash = raw.indexOf("/");
+  if (slash <= 0) {
+    return { providerID: "kilo", id: raw };
+  }
+  return {
+    providerID: raw.slice(0, slash),
+    id: raw.slice(slash + 1),
+  };
+}
+
+/** Sync call to `opencode api` against the always-on service. Never logs secrets. */
+export function opencodeApi(server, methodPath, data) {
+  boostPath();
+  injectOpenCodeServiceAuth();
+  const opencode = resolveBin("opencode");
+  const args = ["api", "--server", server, ...methodPath.split(/\s+/).filter(Boolean)];
+  if (data !== undefined) {
+    args.push("-d", typeof data === "string" ? data : JSON.stringify(data));
+  }
+  const result = spawnSync(opencode, args, {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 30_000,
+    env: process.env,
+  });
+  const stdout = String(result.stdout || "").trim();
+  const stderr = String(result.stderr || "").trim();
+  let json = null;
+  if (stdout) {
+    try {
+      json = JSON.parse(stdout);
+    } catch {
+      json = null;
+    }
+  }
+  return {
+    ok: result.status === 0,
+    status: result.status,
+    stdout,
+    stderr,
+    json,
+  };
+}
+
+export function appendBabysitLog(line) {
+  try {
+    mkdirSync(logDir(), { recursive: true });
+    appendFileSync(
+      join(logDir(), "spawn.log"),
+      `${new Date().toISOString()} ${line}\n`,
+      "utf8",
+    );
+  } catch {
+    // ignore
+  }
 }
 
 export function buildBabysitPrompt({ prUrl, cwd }) {
@@ -228,86 +322,136 @@ export function buildBabysitPrompt({ prUrl, cwd }) {
 }
 
 /**
- * Ensure project .opencode/opencode.json allows git push (last-match wins over global deny).
+ * Allow babysit `git push` without writing into each repo's `.opencode/`.
+ * OpenCode merges global config; last matching permission wins, so we append
+ * allow rules once to ~/.config/opencode/opencode.json (force-push stays denied).
+ *
+ * @deprecated name kept for callers — no longer touches repoRoot.
  */
-export function ensurePushAllowConfig(repoRoot) {
-  if (!repoRoot || !existsSync(repoRoot)) {
+export function ensurePushAllowConfig(_repoRoot) {
+  return ensureGlobalBabysitPushAllow();
+}
+
+export function ensureGlobalBabysitPushAllow() {
+  const path = join(homedir(), ".config", "opencode", "opencode.json");
+  if (!existsSync(path)) {
+    appendBabysitLog("skip_global_push_allow missing ~/.config/opencode/opencode.json");
     return null;
   }
-  const dir = join(repoRoot, ".opencode");
-  const path = join(dir, "opencode.json");
-  mkdirSync(dir, { recursive: true });
 
-  const allowPush = {
-    action: "shell",
-    resource: "git push *",
-    effect: "allow",
-  };
-  const denyForce = {
-    action: "shell",
-    resource: "git push --force*",
-    effect: "deny",
-  };
-  const denyForceLease = {
-    action: "shell",
-    resource: "git push --force-with-lease*",
-    effect: "deny",
-  };
-  const policyAllow = {
-    action: "tool.use",
-    resource: "shell:git push *",
-    effect: "allow",
-  };
-  const policyDenyForce = {
-    action: "tool.use",
-    resource: "shell:git push --force*",
-    effect: "deny",
-  };
-
-  let config = {
-    $schema: "https://opencode.ai/config.json",
-    _involvexBabysit: true,
-    permissions: [allowPush, denyForce, denyForceLease],
-    policies: [policyAllow, policyDenyForce],
-  };
-
-  if (existsSync(path)) {
-    try {
-      const existing = JSON.parse(readFileSync(path, "utf8"));
-      const permissions = Array.isArray(existing.permissions)
-        ? existing.permissions.slice()
-        : [];
-      const policies = Array.isArray(existing.policies)
-        ? existing.policies.slice()
-        : [];
-      // Avoid stacking duplicates on every ship
-      const hasAllow = permissions.some(
-        (p) =>
-          p &&
-          p.action === "shell" &&
-          p.resource === "git push *" &&
-          p.effect === "allow" &&
-          p._involvexBabysit,
-      );
-      if (!hasAllow) {
-        permissions.push({ ...allowPush, _involvexBabysit: true });
-        permissions.push(denyForce, denyForceLease);
-        policies.push({ ...policyAllow, _involvexBabysit: true }, policyDenyForce);
-      }
-      config = {
-        ...existing,
-        permissions,
-        policies,
-      };
-    } catch {
-      // overwrite unreadable with owned minimal config
-    }
+  let existing;
+  try {
+    existing = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    appendBabysitLog("skip_global_push_allow unreadable opencode.json");
+    return null;
   }
 
+  const permissions = Array.isArray(existing.permissions)
+    ? existing.permissions.slice()
+    : [];
+  const policies = Array.isArray(existing.policies)
+    ? existing.policies.slice()
+    : [];
+
+  const hasAllow = permissions.some(
+    (p) =>
+      p &&
+      p.action === "shell" &&
+      p.resource === "git push *" &&
+      p.effect === "allow" &&
+      p._involvexBabysit,
+  );
+  if (hasAllow) {
+    return path;
+  }
+
+  permissions.push(
+    {
+      action: "shell",
+      resource: "git push *",
+      effect: "allow",
+      _involvexBabysit: true,
+    },
+    {
+      action: "shell",
+      resource: "git push --force*",
+      effect: "deny",
+      _involvexBabysit: true,
+    },
+    {
+      action: "shell",
+      resource: "git push --force-with-lease*",
+      effect: "deny",
+      _involvexBabysit: true,
+    },
+  );
+  policies.push(
+    {
+      action: "tool.use",
+      resource: "shell:git push *",
+      effect: "allow",
+      _involvexBabysit: true,
+    },
+    {
+      action: "tool.use",
+      resource: "shell:git push --force*",
+      effect: "deny",
+      _involvexBabysit: true,
+    },
+  );
+
+  const next = { ...existing, permissions, policies };
   const tmp = `${path}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, "utf8");
+  writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, "utf8");
   renameSync(tmp, path);
+  appendBabysitLog("global_push_allow_installed");
   return path;
+}
+
+/**
+ * Remove a repo `.opencode/opencode.json` that we created solely for babysit.
+ * Leaves real project OpenCode configs alone.
+ */
+export function cleanupOwnedRepoBabysitConfig(repoRoot) {
+  if (!repoRoot || !existsSync(repoRoot)) {
+    return false;
+  }
+  const path = join(repoRoot, ".opencode", "opencode.json");
+  if (!existsSync(path)) {
+    return false;
+  }
+  let existing;
+  try {
+    existing = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return false;
+  }
+  if (!existing || existing._involvexBabysit !== true) {
+    return false;
+  }
+  // Only delete if the file is ours and has no unrelated keys beyond schema/perms
+  const keys = Object.keys(existing).filter(
+    (k) => !["$schema", "_involvexBabysit", "permissions", "policies"].includes(k),
+  );
+  if (keys.length > 0) {
+    return false;
+  }
+  try {
+    unlinkSync(path);
+  } catch {
+    return false;
+  }
+  try {
+    const dir = join(repoRoot, ".opencode");
+    if (existsSync(dir) && readdirSync(dir).length === 0) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  } catch {
+    // file already removed; empty-dir cleanup is best-effort
+  }
+  appendBabysitLog(`cleaned_repo_opencode ${repoRoot}`);
+  return true;
 }
 
 export function logPathForPr(prUrl) {

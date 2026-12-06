@@ -124,12 +124,17 @@ After a successful `gh pr create`, hooks hand the PR to OpenCode so Cursor can m
 2. `stop` → `spawn-pr-babysit.mjs` detaches:
 
 ```text
-opencode --server http://127.0.0.1:4000 run --auto --agent build --model kilo/kilo-auto/free …
+opencode api --server http://127.0.0.1:4000 POST /api/session …
+opencode api …/prompt   # fire-and-forget on the always-on service
 ```
+
+No detached `opencode run` (those failed with missing `OPENCODE_PASSWORD` and left dead terminals). The hook reads `opencode service get password` into the env for Basic auth.
 
 OpenCode uses `gh` to watch checks, read failing logs, fix, and `git push` (never force). After two failed fix rounds it comments `@cursor …` on the PR and stops.
 
-Requires `opencode` on `PATH` and the background service (`opencode service status`). Opt out with `INVOLVEX_PR_BABYSIT=off` in `notify.env`. Logs: `~/.config/involvex/babysit/logs/`.
+Requires `opencode` on `PATH` and the background service (`opencode service status`). Opt out with `INVOLVEX_PR_BABYSIT=off` in `notify.env`. Logs: `~/.config/involvex/babysit/logs/spawn.log`.
+
+Babysit does **not** write `.opencode/` into repos. Push allow is appended once to `~/.config/opencode/opencode.json` (force-push still denied). Leftover `_involvexBabysit` project configs are removed on the next babysit for that cwd; you can also delete those folders yourself.
 
 ## Cloud Use (`/cloud-use`)
 

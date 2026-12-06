@@ -1,5 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "_comment": "Reference only. Babysit appends the same rules once to ~/.config/opencode/opencode.json (last-match wins). It does NOT write into repo .opencode/ folders.",
   "_involvexBabysit": true,
   "permissions": [
     {

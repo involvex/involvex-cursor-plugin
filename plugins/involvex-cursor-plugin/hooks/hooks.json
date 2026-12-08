@@ -21,6 +21,10 @@
       {
         "command": "node \"${CURSOR_PLUGIN_ROOT}/scripts/mark-pr.mjs\"",
         "matcher": "gh\\s+pr\\s+create"
+      },
+      {
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/scripts/mark-jules.mjs\"",
+        "matcher": "jules(\\s+new|\\-handoff)|jules-handoff\\.mjs"
       }
     ],
     "stop": [

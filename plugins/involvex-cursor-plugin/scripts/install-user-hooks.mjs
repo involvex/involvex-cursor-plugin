@@ -75,6 +75,10 @@ const hooks = {
         command: run("mark-pr.mjs"),
         matcher: "gh\\s+pr\\s+create",
       },
+      {
+        command: run("mark-jules.mjs"),
+        matcher: "jules(\\s+new|\\-handoff)|jules-handoff\\.mjs",
+      },
     ],
     stop: [
       {

@@ -1,8 +1,8 @@
 {
   "name": "involvex-cursor-plugin",
   "displayName": "Involvex Cursor Plugin",
-  "version": "0.6.2",
-  "description": "Personal engineering kit: ROADMAP shipping, OpenCode PR babysit, explore→build factory, portable AGENTS.md, notify-to-self, rules, skills, and safety hooks.",
+  "version": "0.7.0",
+  "description": "Personal engineering kit: ROADMAP shipping, OpenCode PR babysit, Jules task handoff, explore→build factory, portable AGENTS.md, notify-to-self, rules, skills, and safety hooks.",
   "author": {
     "name": "Involvex",
     "email": "plugins@involvex.com"
@@ -28,7 +28,9 @@
     "google-chat",
     "telegram",
     "babysit",
-    "opencode"
+    "opencode",
+    "jules",
+    "handoff"
   ],
   "logo": "assets/logo.svg"
 }

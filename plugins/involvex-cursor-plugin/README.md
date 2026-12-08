@@ -1,8 +1,8 @@
 # Involvex Cursor Plugin
 
-Personal engineering kit for Cursor: coding standards, autonomous roadmap shipping, OpenCode PR babysit, explore→build factory, portable `AGENTS.md` for OpenCode handoff, notify-to-self on agent stop, slash commands, and safety hooks.
+Personal engineering kit for Cursor: coding standards, autonomous roadmap shipping, OpenCode PR babysit, Jules task handoff, explore→build factory, portable `AGENTS.md` for OpenCode handoff, notify-to-self on agent stop, slash commands, and safety hooks.
 
-Requires **Node.js** on `PATH` for hook scripts. Google Chat notify also needs `gws` on `PATH`. PR babysit needs `opencode` on `PATH` and the always-on OpenCode service.
+Requires **Node.js** on `PATH` for hook scripts. Google Chat notify also needs `gws` on `PATH`. PR babysit needs `opencode` on `PATH` and the always-on OpenCode service. Jules handoff needs the `jules` CLI (`npm i -g @google/jules`) on `PATH` (or under `~/.bun/bin`).
 
 ## Install locally
 
@@ -136,6 +136,22 @@ Requires `opencode` on `PATH` and the background service (`opencode service stat
 
 Babysit does **not** write `.opencode/` into repos. Push allow is appended once to `~/.config/opencode/opencode.json` (force-push still denied). Leftover `_involvexBabysit` project configs are removed on the next babysit for that cwd; you can also delete those folders yourself.
 
+## Jules task handoff (`/jules`)
+
+When Cursor/GrokBot should **give away** a well-scoped task (not babysit a Cursor PR), hand it to [Jules](https://jules.google) (Gemini async agent, ~15 free sessions/day). Jules opens its own PRs; OpenCode babysit stays limited to PRs this Cursor session creates with `gh pr create`.
+
+```powershell
+node "$env:USERPROFILE\.cursor\plugins\local\involvex-cursor-plugin\scripts\jules-handoff.mjs" --prompt "Add unit tests for the parser"
+# or: jules new --repo owner/name "same prompt"
+```
+
+- Resolves `owner/repo` from `--repo` or `git remote get-url origin`.
+- Soft daily cap in `~/.config/involvex/jules/usage.json` (`INVOLVEX_JULES_DAILY_CAP`, default 15).
+- Preflight: if `jules remote list --repo` works and the target is missing, fails clearly (repo list cached 1h under `~/.config/involvex/jules/repos-cache.json`).
+- Never writes `.jules/` (or any config) into the working tree.
+- `afterShellExecution` → `mark-jules.mjs` pings notify-to-self when `jules new` / the wrapper runs.
+- Opt out: `INVOLVEX_JULES=off`. Product sunset: **2026-12-31**.
+
 ## Cloud Use (`/cloud-use`)
 
 Commits and pushes the current branch, then starts a separate cloud agent with `grok cloud send` (grok CLI 2.0+). That agent builds and clicks through the changed UI with computer use, fixes failures, and opens a PR. The local session does not run computer use and does not wait for the cloud run. Extra text after the command is forwarded as a literal `$ARGUMENTS` value. `grok --version` is checked before the commit; if grok is missing or older than 2.0, run `grok update` and nothing is pushed. A failed push, a secret in the commits about to be published, or a cloud run already active on the same branch stops the command.
@@ -148,6 +164,7 @@ Commits and pushes the current branch, then starts a separate cloud agent with `
 | --- | --- |
 | `coding-standards` | Always on: small focused changes |
 | `ship-roadmap` | Always on: autonomous loop when shipping `ROADMAP.md` |
+| `jules-handoff` | Always on: when to give scoped tasks to Jules |
 | `agents-md` | Always on: keep portable `AGENTS.md` current |
 | `review-checklist` | Agent-decided review checklist |
 | `conventional-commits` | Commit format; push allowed while shipping a roadmap item |
@@ -158,6 +175,7 @@ Commits and pushes the current branch, then starts a separate cloud agent with `
 | Skill | Use when |
 | --- | --- |
 | `factory-loop` | Explore → build orchestration |
+| `jules-handoff` | Hand a scoped task to Google Jules |
 | `sync-agents-md` | Create/update portable `AGENTS.md` |
 | `ship-roadmap` | Ship the next Now item end-to-end |
 | `hobby-share` | Free no-budget share draft |
@@ -182,6 +200,7 @@ Commits and pushes the current branch, then starts a separate cloud agent with `
 | --- | --- |
 | `/factory` | Explore → build → sync `AGENTS.md` (optional ship) |
 | `/ship` | Ship the next `ROADMAP.md` Now item |
+| `/jules` | Hand `$ARGUMENTS` to Google Jules on the current repo |
 | `/cloud-use` | Commit, push, then start a cloud agent for computer-use testing |
 | `/conventional-commit` | Conventional commit |
 | `/next-feature-batch` | Propose next release batch |
@@ -194,7 +213,7 @@ Commits and pushes the current branch, then starts a separate cloud agent with `
 | `afterFileEdit` | Format with workspace Prettier when available |
 | `beforeShellExecution` | Allow by default; set `INVOLVEX_GATE_SHELL=ask` to confirm force-push / hard reset / `rm -rf` |
 | `beforeReadFile` | Block secret-looking file reads |
-| `afterShellExecution` | Mark PR URL after `gh pr create` for babysit |
+| `afterShellExecution` | Mark PR URL after `gh pr create` for babysit; notify on `jules new` |
 | `stop` | Ship follow-up; notify-to-self; spawn OpenCode PR babysit |
 | `subagentStop` | One follow-up: explorer → builder during factory |
 
@@ -210,7 +229,7 @@ Add real servers later with `${VAR}` placeholders and a matching `variables` sch
 
 ## Version
 
-`0.6.2`
+`0.7.0`
 
 ## License
 

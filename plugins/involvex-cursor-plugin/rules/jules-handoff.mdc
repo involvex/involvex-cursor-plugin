@@ -1,0 +1,14 @@
+---
+description: When Cursor may hand well-scoped tasks to Google Jules instead of doing them locally
+alwaysApply: true
+---
+
+# Jules handoff
+
+When a task is well-scoped, tedious, and the GitHub repo is connected to Jules, you may give it away with the Jules handoff skill or `/jules` instead of implementing it in this turn.
+
+- Prefer `scripts/jules-handoff.mjs --prompt "…"` (soft daily cap + notify). Raw `jules new --repo owner/name "…"` is fine when Jules is on PATH.
+- After a successful handoff, report the repo/session and continue other work — do not babysit Jules’s PR here.
+- OpenCode PR babysit still owns only PRs this Cursor session creates with `gh pr create`.
+- Skip handoff for secrets, paid services, unclear requirements, or when `INVOLVEX_JULES=off`.
+- Jules winds down 2026-12-31; use free sessions while they last.
